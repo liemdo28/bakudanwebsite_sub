@@ -214,12 +214,12 @@ def render_article_html(article, published_slugs=frozenset()):
     html = f'''<!DOCTYPE html>
 <html lang="en">
 <head>
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-3GZ2RYDR6M"></script>
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-HRY9QS9CDN"></script>
     <script>
       window.dataLayer = window.dataLayer || [];
       function gtag(){{dataLayer.push(arguments);}}
       gtag('js', new Date());
-      gtag('config', 'G-3GZ2RYDR6M');
+      gtag('config', 'G-HRY9QS9CDN');
     </script>
     <script>
     function trackEvent(eventName, params) {{

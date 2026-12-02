@@ -15,29 +15,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts/campaign'))
 from scheduler import connect_ssh, get_sftp_config
 
-OLD = b'G-3GZ2RYDR6M'
-NEW = b'G-HRY9QS9CDN'
-RETIRED = {'blog-cms/index.html', 'blog-cms/post.html', 'ramen-near-la-cantera.html'}
-SNIPPET = b'''\n    <!-- Google tag (gtag.js) -->\n    <script async src="https://www.googletagmanager.com/gtag/js?id=G-HRY9QS9CDN"></script>\n    <script>\n      window.dataLayer = window.dataLayer || [];\n      function gtag(){dataLayer.push(arguments);}\n      gtag('js', new Date());\n      gtag('config', 'G-HRY9QS9CDN');\n    </script>'''
-
-def validate(data):
-    assert OLD not in data, 'Old ID remains'
-    assert len(re.findall(rb'<script[^>]+src=[\"\'][^\"\']*googletagmanager.com/', data)) == 1, 'Loader count'
-    assert re.findall(rb"gtag\(\s*['\"]config['\"]\s*,\s*['\"]([^'\"]+)", data) == [NEW], 'Config count/destination'
-    assert not re.search(rb'GTM-[A-Z0-9]+|UA-\d+-\d+', data), 'Unexpected other analytics'
-
-def migrate(data):
-    if OLD in data:
-        result = data.replace(OLD, NEW)
-    elif NEW in data:
-        result = data
-    else:
-        assert not re.search(rb'googletagmanager|google-analytics|gtag\(', data), 'Unknown tracking setup'
-        assert data.count(b'<head>') == 1, 'Missing/ambiguous head'
-        nl = b'\r\n' if b'\r\n' in data else b'\n'
-        result = data.replace(b'<head>', b'<head>' + SNIPPET.replace(b'\n', nl), 1)
-    validate(result)
-    return result
+from ga4_dual import IDS, MARKETING_ID, validate, migrate
+NEW = MARKETING_ID.encode()
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
@@ -116,7 +95,7 @@ def main():
                     body = response.read()
                     validate(body)
                     assert body == migrated[rel], 'HTTP content differs from deployed bytes'
-                    return {'path': rel, 'status': response.status, 'sha256': digest(body), 'loader_count': 1, 'config_count': 1, 'measurement_id': NEW.decode()}
+                    return {'path': rel, 'status': response.status, 'sha256': digest(body), 'loader_count': 1, 'config_count': 2, 'measurement_ids': IDS}
             with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
                 manifest['http_checks'] = list(pool.map(verify_http, files))
             manifest['status'] = 'deployed_and_http_verified'

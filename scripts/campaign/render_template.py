@@ -220,6 +220,7 @@ def render_article_html(article, published_slugs=frozenset()):
       function gtag(){{dataLayer.push(arguments);}}
       gtag('js', new Date());
       gtag('config', 'G-HRY9QS9CDN');
+      gtag('config', 'G-3GZ2RYDR6M');
     </script>
     <script>
     function trackEvent(eventName, params) {{

@@ -2,6 +2,14 @@ name: Deploy approved GA4 migration
 
 on:
   workflow_dispatch:
+    inputs:
+      credential_set:
+        description: Existing deployment credential set
+        type: choice
+        default: production
+        options:
+          - production
+          - legacy
 
 permissions:
   contents: read
@@ -25,11 +33,11 @@ jobs:
         run: pip install paramiko
       - name: Back up, migrate only GA4 tags, and verify every live page
         env:
-          BAKUDAN_SFTP_HOST: ${{ secrets.PRODUCTION_HOST }}
-          BAKUDAN_SFTP_PORT: ${{ secrets.PRODUCTION_PORT }}
-          BAKUDAN_SFTP_USER: ${{ secrets.PRODUCTION_USERNAME }}
-          BAKUDAN_SFTP_PASS: ${{ secrets.PRODUCTION_PASSWORD }}
-          BAKUDAN_REMOTE_WR: ${{ secrets.PRODUCTION_TARGET_DIR }}
+          BAKUDAN_SFTP_HOST: ${{ inputs.credential_set == 'legacy' && secrets.HOST || secrets.PRODUCTION_HOST }}
+          BAKUDAN_SFTP_PORT: ${{ inputs.credential_set == 'legacy' && secrets.PORT || secrets.PRODUCTION_PORT }}
+          BAKUDAN_SFTP_USER: ${{ inputs.credential_set == 'legacy' && secrets.USERNAME || secrets.PRODUCTION_USERNAME }}
+          BAKUDAN_SFTP_PASS: ${{ inputs.credential_set == 'legacy' && secrets.PASSWORD || secrets.PRODUCTION_PASSWORD }}
+          BAKUDAN_REMOTE_WR: ${{ inputs.credential_set == 'legacy' && secrets.TARGET_DIR || secrets.PRODUCTION_TARGET_DIR }}
           DREAMHOST_HOST_KEY: ${{ secrets.DREAMHOST_HOST_KEY }}
         run: python scripts/deploy_ga4.py
       - name: Save deployment evidence

@@ -43,10 +43,16 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 def main():
-    config = get_sftp_config()
+    local_keys = os.environ.get('BAKUDAN_DEPLOY_KEY_FILES')
+    if local_keys:
+        import paramiko
+        config = {'host': os.environ['BAKUDAN_SFTP_HOST'], 'port': int(os.environ['BAKUDAN_SFTP_PORT']),
+                  'user': os.environ['BAKUDAN_SFTP_USER'], 'remote_wr': os.environ['BAKUDAN_REMOTE_WR']}
+    else:
+        config = get_sftp_config()
     target = posixpath.normpath(config['remote_wr'])
     assert target.startswith('/home/') and posixpath.basename(target) == 'bakudanramen.com', 'Unexpected production target'
-    run = os.environ['GITHUB_RUN_ID'] + '-' + os.environ['GITHUB_RUN_ATTEMPT']
+    run = os.environ.get('GA4_DEPLOY_RUN_ID') or os.environ['GITHUB_RUN_ID'] + '-' + os.environ['GITHUB_RUN_ATTEMPT']
     assert re.fullmatch(r'\d+-\d+', run)
     backup = posixpath.join(posixpath.dirname(target), '_deploy_backups', 'ga4-' + run)
     output = ROOT / 'ga4-deployment-evidence'
@@ -54,10 +60,18 @@ def main():
     files = subprocess.check_output(['git', 'ls-files', '*.html'], cwd=ROOT).decode().splitlines()
     files = [p for p in files if p not in RETIRED and not p.startswith(('.', 'evidence/', 'qa/', 'integrations/', 'deploy-backups/', 'work/'))]
     assert len(files) == 100, 'Unexpected deployment scope'
-    ssh = connect_ssh(config)
+    if local_keys:
+        ssh = paramiko.SSHClient()
+        ssh.load_host_keys(str(Path.home() / '.ssh/known_hosts'))
+        ssh.set_missing_host_key_policy(paramiko.RejectPolicy())
+        ssh.connect(config['host'], port=config['port'], username=config['user'],
+                    key_filename=local_keys.split(os.pathsep), look_for_keys=False, allow_agent=False, timeout=30)
+    else:
+        ssh = connect_ssh(config)
     sftp = ssh.open_sftp()
     originals, migrated, modes = {}, {}, {}
-    manifest = {'run_id': run, 'source_commit': os.environ['GITHUB_SHA'], 'backup_id': 'ga4-' + run, 'status': 'preflight', 'pages': []}
+    commit = os.environ.get('GITHUB_SHA') or subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT).decode().strip()
+    manifest = {'run_id': run, 'source_commit': commit, 'authentication': 'existing_local_ssh_key' if local_keys else 'github_environment_secret', 'backup_id': 'ga4-' + run, 'status': 'preflight', 'pages': []}
     def save_manifest():
         data = json.dumps(manifest, indent=2).encode()
         (output / 'deployment.json').write_bytes(data)

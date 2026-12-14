@@ -3,6 +3,12 @@
 Options +FollowSymlinks
 RewriteEngine On
 
+# Redirect public aliases to the URLs listed in the sitemap.
+RewriteCond %{THE_REQUEST} \s/+index\.html[\s?]
+RewriteRule ^index\.html$ / [R=301,L]
+RewriteRule ^locations/?$ /locations.html [R=301,L]
+RewriteRule ^ramen-near-la-cantera\.html$ /a-local-guide-to-ramen-near-la-cantera.html [R=301,L]
+
 # Shortlinks / QR destinations
 RewriteRule ^go/([^/?#]+)/?$ /api/public/shortlinks/$1 [QSA,L]
 
